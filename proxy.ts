@@ -83,6 +83,7 @@ export async function proxy(request: NextRequest) {
       "/api/form/respondJoinRequest",
       "/api/form/download/",
       "/api/form/export-attendance/",
+      "/api/marketing/admin/leads/export",
       "/api/health",
     ];
 

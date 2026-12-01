@@ -79,6 +79,7 @@ model user {
   regForm          String[]           @default([])
   editProfileCount Int?               @default(5)
   userForms        formRegistration[]
+  marketingProfile MarketingMember?   @relation("MarketingMemberUser")
 
   @@map("userdb")
 }
@@ -307,4 +308,89 @@ model SocialPost {
   updatedAt DateTime @updatedAt
 
   @@map("social_posts")
+}
+
+// ---------------------------------------------------------------------------
+// Marketing member assignment, QR referral leads & automatic conversion
+// ---------------------------------------------------------------------------
+
+model MarketingMember {
+  id           String          @id @default(auto()) @map("_id") @db.ObjectId
+  userId       String          @unique @db.ObjectId
+  referralCode String          @unique
+  isActive     Boolean         @default(true)
+  assignedAt   DateTime        @default(now())
+  assignedById String?         @db.ObjectId
+  revokedAt    DateTime?
+  revokedById  String?         @db.ObjectId
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  user  user            @relation("MarketingMemberUser", fields: [userId], references: [id])
+  leads MarketingLead[]
+
+  @@index([isActive])
+  @@map("marketing_members")
+}
+
+model MarketingLead {
+  id                 String    @id @default(auto()) @map("_id") @db.ObjectId
+  name               String
+  email              String
+  emailNormalized    String
+  phone              String
+  phoneNormalized    String
+  college            String?
+  rollNumber         String?
+  year               String?
+  marketingMemberId  String    @db.ObjectId
+  marketingUserId    String    @db.ObjectId
+  referralCode       String
+  campaignId         String?
+  campaignName       String?
+  conversionStatus   String    @default("PENDING") // PENDING | CONVERTED | REVIEW_REQUIRED
+  registrationId     String?   @db.ObjectId
+  matchedFormId      String?   @db.ObjectId
+  matchedEventName   String?
+  matchedBy          String?   // EMAIL | PHONE | EMAIL_AND_PHONE
+  convertedAt        DateTime?
+  conversions        Json[]
+  reviewNote         String?
+  followUpStatus     String    @default("NOT_CONTACTED") // NOT_CONTACTED | CONTACTED | INTERESTED | NOT_INTERESTED | FOLLOW_UP_REQUIRED
+  followUpNotes      String?
+  lastFollowedUpAt   DateTime?
+  submissionCount    Int       @default(1)
+  attributionHistory Json[]
+  customAnswers      Json?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  marketingMember MarketingMember @relation(fields: [marketingMemberId], references: [id])
+
+  @@index([marketingMemberId, createdAt])
+  @@index([marketingUserId])
+  @@index([referralCode])
+  @@index([emailNormalized])
+  @@index([phoneNormalized])
+  @@index([conversionStatus])
+  @@index([campaignId])
+  @@index([followUpStatus])
+  @@map("marketing_leads")
+}
+
+model MarketingConfig {
+  id                   String   @id @default(auto()) @map("_id") @db.ObjectId
+  singletonKey         String   @unique @default("default")
+  mode                 String   @default("NATIVE") // NATIVE | GOOGLE_FORM
+  googleFormUrl        String?
+  googleFormRefEntryId String?
+  activeCampaignId     String?
+  activeCampaignName   String?
+  nativeFormConfig     Json?
+  webhookSecret        String
+  updatedById          String?  @db.ObjectId
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@map("marketing_config")
 }

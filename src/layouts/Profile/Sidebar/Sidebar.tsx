@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useContext, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   User,
@@ -13,6 +13,8 @@ import {
   Share2,
   Award,
   ChevronDown,
+  Megaphone,
+  QrCode,
 } from "lucide-react";
 
 import AuthContext from "../../../context/AuthContext";
@@ -43,6 +45,7 @@ const Sidebar = ({ activepage, handleChange }: SidebarProps) => {
   const [imagePrv, setImagePrv] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isMarketingMember, setIsMarketingMember] = useState(false);
 
   const imgRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -50,6 +53,30 @@ const Sidebar = ({ activepage, handleChange }: SidebarProps) => {
 
   const access = authCtx.user?.access;
   const email = authCtx.user?.email;
+
+  // Dynamically check whether the signed-in user currently holds an active
+  // Marketing role assignment so sidebar access updates without re-login.
+  useEffect(() => {
+    if (!authCtx.isLoggedIn) {
+      return;
+    }
+    let active = true;
+    fetch("/api/marketing/status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && json?.success) {
+          setIsMarketingMember(Boolean(json.data?.isMarketingMember));
+        }
+      })
+      .catch(() => {
+        // Non-fatal: sidebar simply omits the link if status check fails.
+      });
+    return () => {
+      active = false;
+    };
+  }, [authCtx.isLoggedIn, email, pathname]);
+
+  const showMarketingDashboardLink = authCtx.isLoggedIn && isMarketingMember;
 
   const designation = useMemo(() => {
     if (isAttendanceScanner({ email })) {
@@ -81,6 +108,8 @@ const Sidebar = ({ activepage, handleChange }: SidebarProps) => {
     if (path.includes("/profile/form")) return "Form";
     if (path.includes("/profile/members")) return "Members";
     if (path.includes("/profile/social")) return "Social";
+    if (path.includes("/profile/my-marketing")) return "MyMarketing";
+    if (path.includes("/profile/marketing")) return "Marketing";
     if (path.includes("/profile/certificates")) return "Certificates";
     return "Profile";
   }, [activepage, pathname]);
@@ -99,6 +128,8 @@ const Sidebar = ({ activepage, handleChange }: SidebarProps) => {
       Members: "/profile/members",
       Attendance: "/profile/attendance",
       Social: "/profile/social",
+      Marketing: "/profile/marketing",
+      MyMarketing: "/profile/my-marketing",
       Certificates: "/profile/certificates",
       Profile: "/profile",
     };
@@ -357,7 +388,35 @@ const Sidebar = ({ activepage, handleChange }: SidebarProps) => {
                   <Share2 size={18} />
                   <span>Social</span>
                 </button>
+
+                <button
+                  type="button"
+                  className={
+                    currentActive === "Marketing"
+                      ? styles.menuItemActive
+                      : styles.menuItem
+                  }
+                  onClick={() => handleMenuClick("Marketing")}
+                >
+                  <Megaphone size={18} />
+                  <span>Marketing</span>
+                </button>
               </>
+            )}
+
+            {showMarketingDashboardLink && (
+              <button
+                type="button"
+                className={
+                  currentActive === "MyMarketing"
+                    ? styles.menuItemActive
+                    : styles.menuItem
+                }
+                onClick={() => handleMenuClick("MyMarketing")}
+              >
+                <QrCode size={18} />
+                <span>{designation === "Admin" ? "My Marketing" : "Marketing"}</span>
+              </button>
             )}
 
             {(designation === "Admin" ||

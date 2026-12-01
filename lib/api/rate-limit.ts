@@ -84,4 +84,6 @@ export const RATE_LIMITS = {
   contact: { action: "contact", limit: 3, windowSeconds: 900 },
   chatbot: { action: "chatbot", limit: 20, windowSeconds: 300 },
   registration: { action: "event-registration", limit: 10, windowSeconds: 600 },
+  marketingLead: { action: "marketing-lead", limit: 15, windowSeconds: 600 },
+  marketingReferralLookup: { action: "marketing-ref", limit: 60, windowSeconds: 300 },
 } as const;

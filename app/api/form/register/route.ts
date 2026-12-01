@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth/access";
 import { sendMail } from "@/lib/email/mailer";
 import { registrationEmail } from "@/lib/email/templates";
 import { uploadImage } from "@/lib/services/upload";
+import { processRegistrationConversion } from "@/lib/services/marketing";
 import type { EventInfo } from "@/lib/types/event";
 import {
   batchRegistrationErrorMessage,
@@ -214,7 +215,7 @@ export async function POST(request: Request) {
       sections,
     } as unknown as Prisma.InputJsonValue;
 
-    await prisma.$transaction(async (tx) => {
+    const registrationId = await prisma.$transaction(async (tx) => {
       // Re-read inside the transaction so the capacity check sees concurrent
       // writes rather than a stale snapshot.
       const current = await tx.registrationTracker.findUnique({
@@ -234,7 +235,7 @@ export async function POST(request: Request) {
         }
       }
 
-      await tx.formRegistration.create({
+      const createdRegistration = await tx.formRegistration.create({
         data: {
           formId,
           userId: user.id,
@@ -244,6 +245,7 @@ export async function POST(request: Request) {
           teamName: UNAFFILIATED,
           teamCode,
         },
+        select: { id: true },
       });
 
       if (current) {
@@ -272,11 +274,25 @@ export async function POST(request: Request) {
         where: { id: user.id },
         data: { regForm: { push: formId } },
       });
+
+      return createdRegistration.id;
     }).catch((error: Error & { full?: boolean; skip?: boolean }) => {
       if (error.full) {
         throw Object.assign(new Error("capacity"), { statusCode: 400 });
       }
       throw error;
+    });
+
+    // Automatic marketing lead conversion detection — matches normalized email
+    // or phone (from user profile or submitted form sections). Retries on
+    // transient failures and never breaks a valid registration.
+    await processRegistrationConversion({
+      registrationId,
+      formId,
+      eventName: info.eventTitle ?? "FED Event",
+      email: user.email,
+      phones: [user.contactNo, user.whatsappNo],
+      sections,
     });
 
     // Best effort — a mail failure must not undo a valid registration.

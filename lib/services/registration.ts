@@ -13,6 +13,7 @@ import type { SafeUser } from "@/lib/auth/access";
 import { sendMail } from "@/lib/email/mailer";
 import { registrationEmail } from "@/lib/email/templates";
 import { normalizeEvent } from "@/lib/services/events";
+import { processRegistrationConversion } from "@/lib/services/marketing";
 import type { EventInfo, FormSection } from "@/lib/types/event";
 
 /**
@@ -210,6 +211,18 @@ export async function registerForEvent(input: {
     });
 
     return registration.id;
+  });
+
+  // Automatic marketing lead conversion detection — matches normalized email
+  // or phone (from user profile or submitted form sections). Retries on
+  // transient failures and never breaks a valid registration.
+  await processRegistrationConversion({
+    registrationId,
+    formId,
+    eventName: event.title,
+    email: user.email,
+    phones: [user.contactNo, user.whatsappNo],
+    sections,
   });
 
   // Best-effort confirmation — a mail failure must not undo a valid registration.
